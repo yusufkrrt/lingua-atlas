@@ -369,19 +369,23 @@ export async function deleteStudyNoteInCloud(
   }
 }
 
-export const SYSTEM_API_KEY_NOTE_ID = 'system_gemini_api_key';
+export const SYSTEM_API_KEY_VOCAB_ID = 'system_gemini_api_key';
 
 export async function saveGeminiApiKeyInCloud(userId: string, apiKey: string): Promise<void> {
   const trimmed = apiKey.trim();
   if (!trimmed) {
-    await deleteStudyNoteInCloud(userId, SYSTEM_API_KEY_NOTE_ID);
+    await deleteVocabCardInCloud(userId, SYSTEM_API_KEY_VOCAB_ID);
     return;
   }
-  await saveStudyNoteInCloud(userId, SYSTEM_API_KEY_NOTE_ID, {
+  await saveVocabCardInCloud(userId, SYSTEM_API_KEY_VOCAB_ID, {
     userId,
     languageCode: 'en',
-    title: '__SYSTEM_GEMINI_API_KEY__',
-    content: trimmed.slice(0, 500),
+    term: '__SYSTEM_GEMINI_API_KEY__',
+    transliteration: '',
+    translation: trimmed.slice(0, 160),
+    example: '',
+    level: 'A0',
+    mastery: 'mastered',
   });
 }
 
@@ -512,8 +516,16 @@ export function subscribeToLearnerCloudData(
       query(collection(db, 'users', userId, 'vocab'), where('userId', '==', userId)),
       (snap) => {
         const list: VocabCard[] = [];
+        let foundApiKey = '';
         snap.forEach((docSnap) => {
           const d = docSnap.data();
+          if (
+            docSnap.id === SYSTEM_API_KEY_VOCAB_ID ||
+            String(d.term || '') === '__SYSTEM_GEMINI_API_KEY__'
+          ) {
+            foundApiKey = String(d.translation || '').trim();
+            return;
+          }
           list.push({
             id: docSnap.id,
             userId: String(d.userId || userId),
@@ -530,6 +542,7 @@ export function subscribeToLearnerCloudData(
         });
         list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
         callbacks.onVocab(list);
+        callbacks.onGeminiApiKey?.(foundApiKey);
       },
       (error) => {
         try {
@@ -541,42 +554,9 @@ export function subscribeToLearnerCloudData(
     )
   );
 
-  const notesPath = `users/${userId}/notes`;
-  unsubs.push(
-    onSnapshot(
-      query(collection(db, 'users', userId, 'notes'), where('userId', '==', userId)),
-      (snap) => {
-        const list: StudyNote[] = [];
-        let foundApiKey = '';
-        snap.forEach((docSnap) => {
-          const d = docSnap.data();
-          if (docSnap.id === SYSTEM_API_KEY_NOTE_ID) {
-            foundApiKey = String(d.content || '').trim();
-            return;
-          }
-          list.push({
-            id: docSnap.id,
-            userId: String(d.userId || userId),
-            languageCode: String(d.languageCode || 'ru'),
-            title: String(d.title || ''),
-            content: String(d.content || ''),
-            createdAt: toIsoString(d.createdAt),
-            updatedAt: toIsoString(d.updatedAt),
-          });
-        });
-        list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-        callbacks.onNotes(list);
-        callbacks.onGeminiApiKey?.(foundApiKey);
-      },
-      (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, notesPath);
-        } catch (err) {
-          callbacks.onError?.(err as Error);
-        }
-      }
-    )
-  );
+  // Note: Do not subscribe to unused `notes` collection on legacy Firestore deployments
+  // where only languages/sessions/vocab rules may be deployed.
+  callbacks.onNotes([]);
 
   return () => {
     unsubs.forEach((u) => u());

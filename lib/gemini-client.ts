@@ -28,7 +28,7 @@ export class MissingApiKeyError extends Error {
   }
 }
 
-export function getStoredGeminiApiKey(): string {
+export function getUserCustomGeminiApiKey(): string {
   if (typeof window !== 'undefined') {
     try {
       const saved = window.localStorage.getItem(API_KEY_STORAGE_KEY)?.trim();
@@ -37,6 +37,17 @@ export function getStoredGeminiApiKey(): string {
       // ignore storage errors
     }
   }
+  return '';
+}
+
+export function hasDefaultSiteApiKey(): boolean {
+  const envKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY?.trim() || '';
+  return Boolean(envKey && envKey !== 'MY_GEMINI_API_KEY');
+}
+
+export function getStoredGeminiApiKey(): string {
+  const custom = getUserCustomGeminiApiKey();
+  if (custom) return custom;
   const envKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY?.trim() || '';
   if (envKey && envKey !== 'MY_GEMINI_API_KEY') return envKey;
   return '';

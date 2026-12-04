@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import {
   GEMINI_LITE_MODEL,
-  getStoredGeminiApiKey,
+  getUserCustomGeminiApiKey,
+  hasDefaultSiteApiKey,
 } from '@/lib/gemini-client';
 import { useLearner } from './LearnerProvider';
 
@@ -31,10 +32,11 @@ export function ApiKeyModal({ open, onClose }: ApiKeyModalProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
+  const defaultSiteKeyActive = hasDefaultSiteApiKey();
 
   useEffect(() => {
     if (open) {
-      setInputKey(getStoredGeminiApiKey());
+      setInputKey(getUserCustomGeminiApiKey());
       setSavedNotice(null);
       setErrorNotice(null);
       setShowKey(false);
@@ -124,6 +126,17 @@ export function ApiKeyModal({ open, onClose }: ApiKeyModalProps) {
         </div>
 
         <form onSubmit={(e) => void handleSave(e)} className="p-6 space-y-5">
+          {defaultSiteKeyActive && (
+            <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-start gap-2.5 text-xs text-emerald-950 leading-relaxed">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+              <span>
+                <strong>Site varsayılan AI bağlantısı aktif:</strong> Ekstra anahtar girmeden tüm
+                yapay zeka özelliklerini doğrudan kullanabilirsiniz. İsterseniz aşağıdan kendi
+                kişisel API anahtarınızı ekleyerek varsayılanı geçersiz kılabilirsiniz.
+              </span>
+            </div>
+          )}
+
           {user ? (
             <div className="p-3.5 rounded-xl bg-sky-50/80 border border-sky-200 flex items-start gap-2.5 text-xs text-sky-950 leading-relaxed">
               <Cloud className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />

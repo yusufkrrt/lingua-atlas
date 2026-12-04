@@ -1,12 +1,23 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Eye, EyeOff, KeyRound, ShieldCheck, Trash2, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  Cloud,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  LogIn,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   GEMINI_LITE_MODEL,
   getStoredGeminiApiKey,
-  setStoredGeminiApiKey,
 } from '@/lib/gemini-client';
+import { useLearner } from './LearnerProvider';
 
 interface ApiKeyModalProps {
   open: boolean;
@@ -14,33 +25,65 @@ interface ApiKeyModalProps {
 }
 
 export function ApiKeyModal({ open, onClose }: ApiKeyModalProps) {
+  const { user, signInWithGoogle, saveGeminiApiKey } = useLearner();
   const [inputKey, setInputKey] = useState('');
   const [showKey, setShowKey] = useState(false);
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [errorNotice, setErrorNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setInputKey(getStoredGeminiApiKey());
-      setSavedNotice(false);
+      setSavedNotice(null);
+      setErrorNotice(null);
       setShowKey(false);
     }
   }, [open]);
 
   if (!open) return null;
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStoredGeminiApiKey(inputKey);
-    setSavedNotice(true);
-    setTimeout(() => {
-      onClose();
-    }, 500);
+    setIsSaving(true);
+    setErrorNotice(null);
+    setSavedNotice(null);
+    try {
+      await saveGeminiApiKey(inputKey);
+      setSavedNotice(
+        user
+          ? 'Anahtar hem bu tarayıcıya hem de özel Firebase hesabınıza güvenle kaydedildi!'
+          : 'Anahtar bu tarayıcıya güvenle kaydedildi!'
+      );
+      setTimeout(() => {
+        onClose();
+      }, 650);
+    } catch (err) {
+      setErrorNotice(
+        err instanceof Error
+          ? err.message
+          : 'Buluta kaydedilirken bir hata oluştu, ancak tarayıcıya kaydedildi.'
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleClear = () => {
-    setInputKey('');
-    setStoredGeminiApiKey('');
-    setSavedNotice(false);
+  const handleClear = async () => {
+    setIsSaving(true);
+    setErrorNotice(null);
+    setSavedNotice(null);
+    try {
+      setInputKey('');
+      await saveGeminiApiKey('');
+      setSavedNotice(
+        user ? 'Anahtar tarayıcıdan ve Firebase bulutundan silindi.' : 'Anahtar tarayıcıdan silindi.'
+      );
+    } catch (err) {
+      setErrorNotice(err instanceof Error ? err.message : 'Anahtar silinirken hata oluştu.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -80,19 +123,43 @@ export function ApiKeyModal({ open, onClose }: ApiKeyModalProps) {
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="p-6 space-y-5">
-          <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-start gap-2.5 text-xs text-emerald-950 leading-relaxed">
-            <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-            <span>
-              <strong>Gizlilik garantisi:</strong> API anahtarınız GitHub kodunda veya sunucuda
-              tutulmaz. Yalnızca sizin tarayıcınızdaki{' '}
-              <code className="font-mono">localStorage</code> alanında saklanır ve istekler doğrudan
-              Google Gemini API&apos;ye gider.
-            </span>
-          </div>
+        <form onSubmit={(e) => void handleSave(e)} className="p-6 space-y-5">
+          {user ? (
+            <div className="p-3.5 rounded-xl bg-sky-50/80 border border-sky-200 flex items-start gap-2.5 text-xs text-sky-950 leading-relaxed">
+              <Cloud className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />
+              <span>
+                <strong>Firebase Bulut Senkronizasyonu Aktif ({user.email || user.displayName}):</strong>{' '}
+                Kaydettiğiniz API anahtarı yalnızca sizin Google hesabınızın okuyabileceği özel
+                Firestore alanına yazılır. Başka cihazlardan giriş yaptığınızda otomatik gelir;
+                diğer kullanıcılar asla göremez.
+              </span>
+            </div>
+          ) : (
+            <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2.5 text-xs text-emerald-950 leading-relaxed">
+              <div className="flex items-start gap-2.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                <span>
+                  <strong>Gizlilik garantisi:</strong> API anahtarınız GitHub kodunda tutulmaz.
+                  Yalnızca tarayıcınızda saklanır; tüm cihazlarınızda otomatik gelmesi için Google
+                  ile giriş yaparak kendi özel Firebase bulutunuza kaydedebilirsiniz.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void signInWithGoogle()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-sky-700 hover:bg-sky-800 rounded-lg transition-colors"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                Google ile Giriş Yap (Firebase Bulut)
+              </button>
+            </div>
+          )}
 
           <div className="space-y-2">
-            <label htmlFor="gemini-api-key-input" className="block text-xs font-medium text-slate-700">
+            <label
+              htmlFor="gemini-api-key-input"
+              className="block text-xs font-medium text-slate-700"
+            >
               Google AI Studio API Anahtarınız
             </label>
             <div className="relative">
@@ -104,7 +171,8 @@ export function ApiKeyModal({ open, onClose }: ApiKeyModalProps) {
                 placeholder="AQ... veya AIza..."
                 autoComplete="off"
                 spellCheck={false}
-                className="w-full h-11 pl-3.5 pr-10 text-sm font-mono text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-700"
+                disabled={isSaving}
+                className="w-full h-11 pl-3.5 pr-10 text-sm font-mono text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-700 disabled:bg-slate-50"
               />
               <button
                 type="button"
@@ -128,10 +196,19 @@ export function ApiKeyModal({ open, onClose }: ApiKeyModalProps) {
             </p>
           </div>
 
+          {errorNotice && (
+            <div
+              role="alert"
+              className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800"
+            >
+              {errorNotice}
+            </div>
+          )}
+
           {savedNotice && (
             <div className="flex items-center gap-2 text-xs font-medium text-emerald-700">
-              <CheckCircle2 className="w-4 h-4" />
-              Anahtar bu tarayıcıya güvenle kaydedildi!
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{savedNotice}</span>
             </div>
           )}
 
@@ -139,8 +216,9 @@ export function ApiKeyModal({ open, onClose }: ApiKeyModalProps) {
             {inputKey ? (
               <button
                 type="button"
-                onClick={handleClear}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                disabled={isSaving}
+                onClick={() => void handleClear()}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 rounded-lg transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Anahtarı Sil
@@ -159,9 +237,11 @@ export function ApiKeyModal({ open, onClose }: ApiKeyModalProps) {
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-xs font-medium text-white bg-sky-700 hover:bg-sky-800 rounded-lg transition-colors"
+                disabled={isSaving}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-sky-700 hover:bg-sky-800 disabled:opacity-60 rounded-lg transition-colors"
               >
-                Tarayıcıya Kaydet
+                {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {user ? 'Firebase Buluta Kaydet' : 'Tarayıcıya Kaydet'}
               </button>
             </div>
           </div>

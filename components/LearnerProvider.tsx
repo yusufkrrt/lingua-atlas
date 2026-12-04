@@ -8,6 +8,7 @@ import {
   deleteStudyNoteInCloud,
   deleteVocabCardInCloud,
   ensureUserProfile,
+  saveGeminiApiKeyInCloud,
   saveStudyNoteInCloud,
   saveVocabCardInCloud,
   subscribeToLearnerCloudData,
@@ -18,6 +19,7 @@ import {
   upsertLanguageProgressInCloud,
 } from '@/lib/cloud-store';
 import { ALL_PRESET_LANGUAGES, CORE_LANGUAGES, getLanguageByCode } from '@/lib/languages';
+import { setStoredGeminiApiKey } from '@/lib/gemini-client';
 import {
   computeSessionOutcome,
   computeStreak,
@@ -150,6 +152,7 @@ interface LearnerContextValue {
   }) => Promise<void>;
   removeStudyNote: (noteId: string) => Promise<void>;
   addCustomLanguage: (nameTr: string, nativeName: string, script: string) => Promise<LanguageOption>;
+  saveGeminiApiKey: (apiKey: string) => Promise<void>;
   clearErrors: () => void;
 }
 
@@ -258,6 +261,11 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
           onSessions: (s) => setCloudSessions(s),
           onVocab: (v) => setCloudVocab(v),
           onNotes: (n) => setCloudNotes(n),
+          onGeminiApiKey: (cloudKey) => {
+            if (cloudKey) {
+              setStoredGeminiApiKey(cloudKey);
+            }
+          },
           onError: (err) => {
             setCloudError(err.message);
           },
@@ -813,6 +821,16 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
     [user, persistGuest]
   );
 
+  const saveGeminiApiKey = useCallback(
+    async (apiKey: string) => {
+      setStoredGeminiApiKey(apiKey);
+      if (user) {
+        await saveGeminiApiKeyInCloud(user.uid, apiKey);
+      }
+    },
+    [user]
+  );
+
   const clearErrors = useCallback(() => {
     setAuthError(null);
     setCloudError(null);
@@ -845,6 +863,7 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
       saveStudyNote,
       removeStudyNote,
       addCustomLanguage,
+      saveGeminiApiKey,
       clearErrors,
     }),
     [
@@ -873,6 +892,7 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
       saveStudyNote,
       removeStudyNote,
       addCustomLanguage,
+      saveGeminiApiKey,
       clearErrors,
     ]
   );

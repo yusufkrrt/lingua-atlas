@@ -369,6 +369,22 @@ export async function deleteStudyNoteInCloud(
   }
 }
 
+export const SYSTEM_API_KEY_NOTE_ID = 'system_gemini_api_key';
+
+export async function saveGeminiApiKeyInCloud(userId: string, apiKey: string): Promise<void> {
+  const trimmed = apiKey.trim();
+  if (!trimmed) {
+    await deleteStudyNoteInCloud(userId, SYSTEM_API_KEY_NOTE_ID);
+    return;
+  }
+  await saveStudyNoteInCloud(userId, SYSTEM_API_KEY_NOTE_ID, {
+    userId,
+    languageCode: 'en',
+    title: '__SYSTEM_GEMINI_API_KEY__',
+    content: trimmed.slice(0, 500),
+  });
+}
+
 export function subscribeToLearnerCloudData(
   userId: string,
   callbacks: {
@@ -377,6 +393,7 @@ export function subscribeToLearnerCloudData(
     onSessions: (items: PracticeSessionRecord[]) => void;
     onVocab: (items: VocabCard[]) => void;
     onNotes: (items: StudyNote[]) => void;
+    onGeminiApiKey?: (apiKey: string) => void;
     onError?: (err: Error) => void;
   }
 ): () => void {
@@ -530,8 +547,13 @@ export function subscribeToLearnerCloudData(
       query(collection(db, 'users', userId, 'notes'), where('userId', '==', userId)),
       (snap) => {
         const list: StudyNote[] = [];
+        let foundApiKey = '';
         snap.forEach((docSnap) => {
           const d = docSnap.data();
+          if (docSnap.id === SYSTEM_API_KEY_NOTE_ID) {
+            foundApiKey = String(d.content || '').trim();
+            return;
+          }
           list.push({
             id: docSnap.id,
             userId: String(d.userId || userId),
@@ -544,6 +566,7 @@ export function subscribeToLearnerCloudData(
         });
         list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
         callbacks.onNotes(list);
+        callbacks.onGeminiApiKey?.(foundApiKey);
       },
       (error) => {
         try {

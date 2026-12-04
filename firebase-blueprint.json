@@ -1,0 +1,339 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Learner account profile and global study summary stored under users/{userId}.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "activeLanguageCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "totalXp": {
+          "type": "integer"
+        },
+        "streakDays": {
+          "type": "integer"
+        },
+        "lastPracticeDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "sessionsCompleted": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "activeLanguageCode",
+        "totalXp",
+        "streakDays",
+        "lastPracticeDate",
+        "sessionsCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LanguageProgress": {
+      "title": "LanguageProgress",
+      "description": "Per-language CEFR level, accuracy, XP, and adaptation context for a learner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "languageCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "languageName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "level": {
+          "type": "string",
+          "enum": ["A0", "A1", "A2", "B1", "B2", "C1"]
+        },
+        "placementTaken": {
+          "type": "boolean"
+        },
+        "xp": {
+          "type": "integer"
+        },
+        "sessionsCount": {
+          "type": "integer"
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "totalAnswers": {
+          "type": "integer"
+        },
+        "weakTopics": {
+          "type": "array"
+        },
+        "recentPrompts": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "languageCode",
+        "languageName",
+        "level",
+        "placementTaken",
+        "xp",
+        "sessionsCount",
+        "correctCount",
+        "totalAnswers",
+        "weakTopics",
+        "recentPrompts",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PracticeSession": {
+      "title": "PracticeSession",
+      "description": "Immutable completed practice or placement test session record.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "languageCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "languageName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["practice", "placement"]
+        },
+        "level": {
+          "type": "string",
+          "enum": ["A0", "A1", "A2", "B1", "B2", "C1"]
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "scorePercent": {
+          "type": "integer"
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "totalCount": {
+          "type": "integer"
+        },
+        "xpEarned": {
+          "type": "integer"
+        },
+        "recommendedLevel": {
+          "type": "string",
+          "enum": ["A0", "A1", "A2", "B1", "B2", "C1"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "languageCode",
+        "languageName",
+        "mode",
+        "level",
+        "topic",
+        "scorePercent",
+        "correctCount",
+        "totalCount",
+        "xpEarned",
+        "recommendedLevel",
+        "createdAt"
+      ]
+    },
+    "VocabItem": {
+      "title": "VocabItem",
+      "description": "Saved vocabulary card learned during dynamic practice.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "languageCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "term": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "transliteration": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "translation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "example": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "level": {
+          "type": "string",
+          "enum": ["A0", "A1", "A2", "B1", "B2", "C1"]
+        },
+        "mastery": {
+          "type": "string",
+          "enum": ["learning", "review", "mastered"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "languageCode",
+        "term",
+        "transliteration",
+        "translation",
+        "example",
+        "level",
+        "mastery",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyNote": {
+      "title": "StudyNote",
+      "description": "Personal language study note written by a learner under a chosen language.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "languageCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "languageCode",
+        "title",
+        "content",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private learner profile document accessible only by its owner."
+    },
+    "/users/{userId}/languages/{languageCode}": {
+      "schema": { "$ref": "#/entities/LanguageProgress" },
+      "description": "Per-language CEFR level and adaptive learning progress under a user."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/PracticeSession" },
+      "description": "Immutable completed practice and placement test records."
+    },
+    "/users/{userId}/vocab/{vocabId}": {
+      "schema": { "$ref": "#/entities/VocabItem" },
+      "description": "Learner personal dictionary words with meanings, examples, and mastery status."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudyNote" },
+      "description": "Personal study notes organized by language."
+    }
+  }
+}

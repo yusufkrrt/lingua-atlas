@@ -1,0 +1,6 @@
+{
+  "name": "LinguaAtlas",
+  "description": "Sıfırdan kişiselleştirilmiş, yapay zeka destekli dinamik dil öğrenme, seviye belirleme testi ve bulut ilerleme takip platformu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

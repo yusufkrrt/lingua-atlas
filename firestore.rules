@@ -1,0 +1,309 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLangCode(code) {
+      return code is string && code.size() >= 2 && code.size() <= 40 && code.matches('^[a-z0-9\\-]+$');
+    }
+
+    function isValidLevel(level) {
+      return level in ['A0', 'A1', 'A2', 'B1', 'B2', 'C1'];
+    }
+
+    function isValidMastery(mastery) {
+      return mastery in ['learning', 'review', 'mastered'];
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'activeLanguageCode', 'totalXp',
+          'streakDays', 'lastPracticeDate', 'sessionsCompleted',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'photoURL', 'activeLanguageCode', 'totalXp',
+          'streakDays', 'lastPracticeDate', 'sessionsCompleted',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && data.uid == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && isValidLangCode(data.activeLanguageCode)
+        && data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000
+        && data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 36500
+        && data.lastPracticeDate is string && data.lastPracticeDate.size() <= 10
+        && data.sessionsCompleted is int && data.sessionsCompleted >= 0 && data.sessionsCompleted <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLanguageProgress(data, userId, languageCode) {
+      return data.keys().hasAll([
+          'userId', 'languageCode', 'languageName', 'level', 'placementTaken',
+          'xp', 'sessionsCount', 'correctCount', 'totalAnswers',
+          'weakTopics', 'recentPrompts', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'languageCode', 'languageName', 'level', 'placementTaken',
+          'xp', 'sessionsCount', 'correctCount', 'totalAnswers',
+          'weakTopics', 'recentPrompts', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid && data.userId == userId
+        && isValidLangCode(data.languageCode) && data.languageCode == languageCode
+        && data.languageName is string && data.languageName.size() >= 1 && data.languageName.size() <= 60
+        && isValidLevel(data.level)
+        && data.placementTaken is bool
+        && data.xp is int && data.xp >= 0 && data.xp <= 10000000
+        && data.sessionsCount is int && data.sessionsCount >= 0 && data.sessionsCount <= 1000000
+        && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 10000000
+        && data.totalAnswers is int && data.totalAnswers >= 0 && data.totalAnswers <= 10000000
+        && data.weakTopics is list && data.weakTopics.size() <= 10
+        && (data.weakTopics.size() == 0 || (data.weakTopics[0] is string && data.weakTopics[0].size() <= 60))
+        && data.recentPrompts is list && data.recentPrompts.size() <= 15
+        && (data.recentPrompts.size() == 0 || (data.recentPrompts[0] is string && data.recentPrompts[0].size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPracticeSession(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'languageCode', 'languageName', 'mode', 'level', 'topic',
+          'scorePercent', 'correctCount', 'totalCount', 'xpEarned',
+          'recommendedLevel', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'languageCode', 'languageName', 'mode', 'level', 'topic',
+          'scorePercent', 'correctCount', 'totalCount', 'xpEarned',
+          'recommendedLevel', 'createdAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid && data.userId == userId
+        && isValidLangCode(data.languageCode)
+        && data.languageName is string && data.languageName.size() >= 1 && data.languageName.size() <= 60
+        && data.mode in ['practice', 'placement']
+        && isValidLevel(data.level)
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 80
+        && data.scorePercent is int && data.scorePercent >= 0 && data.scorePercent <= 100
+        && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 100
+        && data.totalCount is int && data.totalCount >= 1 && data.totalCount <= 100
+        && data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 5000
+        && isValidLevel(data.recommendedLevel)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVocabItem(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'languageCode', 'term', 'transliteration', 'translation',
+          'example', 'level', 'mastery', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'languageCode', 'term', 'transliteration', 'translation',
+          'example', 'level', 'mastery', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid && data.userId == userId
+        && isValidLangCode(data.languageCode)
+        && data.term is string && data.term.size() >= 1 && data.term.size() <= 120
+        && data.transliteration is string && data.transliteration.size() <= 120
+        && data.translation is string && data.translation.size() >= 1 && data.translation.size() <= 160
+        && data.example is string && data.example.size() <= 240
+        && isValidLevel(data.level)
+        && isValidMastery(data.mastery)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyNote(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'languageCode', 'title', 'content', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'languageCode', 'title', 'content', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid && data.userId == userId
+        && isValidLangCode(data.languageCode)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Private User Profile (strict owner-only, no list)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update active language or display info
+          incoming().diff(existing()).affectedKeys().hasOnly(['activeLanguageCode', 'displayName', 'photoURL', 'updatedAt'])
+          ||
+          // Action: Record completed study session progress
+          incoming().diff(existing()).affectedKeys().hasOnly(['activeLanguageCode', 'totalXp', 'streakDays', 'lastPracticeDate', 'sessionsCompleted', 'updatedAt'])
+        );
+
+      allow delete: if isVerified() && isOwner(userId) && isValidId(userId);
+
+      // 2. Per-Language Progress Subcollection
+      match /languages/{languageCode} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidLangCode(languageCode);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidLangCode(languageCode)
+          && isValidLanguageProgress(incoming(), userId, languageCode)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidLangCode(languageCode)
+          && isValidLanguageProgress(incoming(), userId, languageCode)
+          && incoming().userId == existing().userId
+          && incoming().languageCode == existing().languageCode
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            // Action: Manual level change or placement test result
+            incoming().diff(existing()).affectedKeys().hasOnly(['level', 'placementTaken', 'updatedAt'])
+            ||
+            // Action: Practice session completion update
+            incoming().diff(existing()).affectedKeys().hasOnly(['level', 'placementTaken', 'xp', 'sessionsCount', 'correctCount', 'totalAnswers', 'weakTopics', 'recentPrompts', 'updatedAt'])
+          );
+
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidLangCode(languageCode);
+      }
+
+      // 3. Immutable Practice & Placement Sessions Subcollection
+      match /sessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isValidPracticeSession(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+
+        // Terminal completed session records are immutable
+        allow update: if false;
+
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(sessionId);
+      }
+
+      // 4. Personal Vocabulary Notebook Subcollection
+      match /vocab/{vocabId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(vocabId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(vocabId)
+          && isValidVocabItem(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(vocabId)
+          && isValidVocabItem(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().languageCode == existing().languageCode
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            // Action: Advance or reset card mastery state
+            incoming().diff(existing()).affectedKeys().hasOnly(['mastery', 'updatedAt'])
+            ||
+            // Action: Edit dictionary entry details
+            incoming().diff(existing()).affectedKeys().hasOnly(['term', 'transliteration', 'translation', 'example', 'level', 'mastery', 'updatedAt'])
+          );
+
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(vocabId);
+      }
+
+      // 5. Personal Study Notes Subcollection
+      match /notes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(noteId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && isValidStudyNote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && isValidStudyNote(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['languageCode', 'title', 'content', 'updatedAt']);
+
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(noteId);
+      }
+    }
+  }
+}
